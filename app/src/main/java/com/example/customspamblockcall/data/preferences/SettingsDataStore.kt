@@ -20,6 +20,7 @@ class SettingsDataStore(private val context: Context) {
         val PERSISTENCE_CALL_COUNT = intPreferencesKey("persistence_call_count")
         val PERSISTENCE_TIME_WINDOW = intPreferencesKey("persistence_time_window_minutes")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val blockUnregistered: Flow<Boolean> = context.dataStore.data.map { it[BLOCK_UNREGISTERED] ?: false }
@@ -30,6 +31,7 @@ class SettingsDataStore(private val context: Context) {
     val persistenceCallCount: Flow<Int> = context.dataStore.data.map { it[PERSISTENCE_CALL_COUNT] ?: 3 }
     val persistenceTimeWindow: Flow<Int> = context.dataStore.data.map { it[PERSISTENCE_TIME_WINDOW] ?: 5 }
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+    val onboardingCompleted: Flow<Boolean> = context.dataStore.data.map { it[ONBOARDING_COMPLETED] ?: false }
 
     suspend fun setBlockUnregistered(value: Boolean) {
         context.dataStore.edit { it[BLOCK_UNREGISTERED] = value }
@@ -61,5 +63,9 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setNotificationsEnabled(value: Boolean) {
         context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = value }
+    }
+
+    suspend fun setOnboardingCompleted(value: Boolean) {
+        context.dataStore.edit { it[ONBOARDING_COMPLETED] = value }
     }
 }

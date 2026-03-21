@@ -1,5 +1,13 @@
 package com.example.customspamblockcall.ui.screens.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,12 +19,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.customspamblockcall.ui.theme.*
+import com.example.customspamblockcall.util.CsvExporter
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(
+    onNavigateToPrivacy: () -> Unit = {},
+    viewModel: SettingsViewModel = viewModel()
+) {
+    val context = LocalContext.current
     val blockedPrefixes by viewModel.blockedPrefixes.collectAsState()
     val persistenceEnabled by viewModel.persistenceEnabled.collectAsState()
     val persistenceCallCount by viewModel.persistenceCallCount.collectAsState()
@@ -24,6 +41,51 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
 
     var prefixInput by remember(blockedPrefixes) { mutableStateOf(blockedPrefixes) }
+
+    // File picker for restore
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.restoreBackup(it) }
+    }
+
+    // Collect export results
+    LaunchedEffect(Unit) {
+        viewModel.exportResult.collect { uri ->
+            if (uri != null) {
+                CsvExporter.shareFile(context, uri)
+            } else {
+                Toast.makeText(context, "Error al exportar", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // Collect backup results
+    LaunchedEffect(Unit) {
+        viewModel.backupResult.collect { uri ->
+            if (uri != null) {
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(android.content.Intent.createChooser(shareIntent, "Exportar backup"))
+            } else {
+                Toast.makeText(context, "Error al crear backup", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // Collect restore results
+    LaunchedEffect(Unit) {
+        viewModel.restoreResult.collect { success ->
+            Toast.makeText(
+                context,
+                if (success) "Configuración restaurada" else "Error al restaurar",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -166,6 +228,192 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             }
         }
 
+        // Export section
+        Text(
+            text = "Exportar datos",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextSecondary
+        )
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Exportar historial de llamadas a CSV",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { viewModel.exportCsv("todas") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                    ) {
+                        Text("Todas", style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.exportCsv("blocked") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BlockedRed)
+                    ) {
+                        Text("Bloqueadas", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        // Backup section
+        Text(
+            text = "Backup y restauración",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextSecondary
+        )
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Guarda o restaura tu configuración",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { viewModel.createBackup() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AllowedGreen)
+                    ) {
+                        Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Backup")
+                    }
+                    OutlinedButton(
+                        onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MissedOrange)
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Restaurar")
+                    }
+                }
+            }
+        }
+
+        // Donations section
+        Text(
+            text = "Apoyar al desarrollador",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextSecondary
+        )
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Si esta app te resulta útil, considera apoyar su desarrollo con una colaboración voluntaria.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+
+                // PayPal
+                DonationButton(
+                    icon = Icons.Default.Language,
+                    label = "PayPal",
+                    description = "Enviar colaboración internacional",
+                    color = Primary,
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://paypal.me/oliversando"))
+                        context.startActivity(intent)
+                    }
+                )
+
+                HorizontalDivider(color = DarkSurfaceElevated)
+
+                Text(
+                    text = "Desde Perú",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextDisabled
+                )
+
+                // Yape
+                DonationOptionWithCopy(
+                    icon = Icons.Default.PhoneAndroid,
+                    label = "Yape",
+                    number = "960690766",
+                    color = MissedOrange,
+                    context = context
+                )
+
+                // Plin
+                DonationOptionWithCopy(
+                    icon = Icons.Default.PhoneAndroid,
+                    label = "Plin",
+                    number = "960690766",
+                    color = AllowedGreen,
+                    context = context
+                )
+            }
+        }
+
+        // Privacy policy
+        Card(
+            onClick = onNavigateToPrivacy,
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.PrivacyTip,
+                    contentDescription = null,
+                    tint = Primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Text(
+                    text = "Política de privacidad",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = TextDisabled
+                )
+            }
+        }
+
         // App info
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -231,5 +479,85 @@ private fun SettingsToggleRow(
                 checkedTrackColor = Primary.copy(alpha = 0.3f)
             )
         )
+    }
+}
+
+@Composable
+private fun DonationButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    description: String,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.1f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(color.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = label, style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(text = description, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            }
+            Icon(Icons.Default.OpenInNew, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun DonationOptionWithCopy(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    number: String,
+    color: androidx.compose.ui.graphics.Color,
+    context: Context
+) {
+    Card(
+        onClick = {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, number.replace(" ", "")))
+            Toast.makeText(context, "Número de $label copiado", Toast.LENGTH_SHORT).show()
+        },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(color.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = label, style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(text = number, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
+            }
+            Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = TextDisabled, modifier = Modifier.size(20.dp))
+        }
     }
 }

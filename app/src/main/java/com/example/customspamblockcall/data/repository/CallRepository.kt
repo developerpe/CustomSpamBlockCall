@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import com.example.customspamblockcall.data.db.AppDatabase
 import com.example.customspamblockcall.data.db.entity.BlockedNumberStats
 import com.example.customspamblockcall.data.db.entity.CallLogEntity
+import com.example.customspamblockcall.data.db.entity.BlockReasonCount
 import com.example.customspamblockcall.data.preferences.SettingsDataStore
 import kotlinx.coroutines.flow.Flow
 
@@ -74,4 +75,14 @@ class CallRepository(context: Context) {
         }.timeInMillis
         return dao.getCountByTypeSince("missed", startOfDay)
     }
+
+    suspend fun getAllCallsList(): List<CallLogEntity> = dao.getAllCallsList()
+
+    suspend fun getCallsByTypeList(type: String): List<CallLogEntity> = dao.getCallsByTypeList(type)
+
+    fun getBlockReasonCounts() = dao.getBlockReasonCounts()
+
+    fun getTotalCountByType(type: String) = dao.getTotalCountByType(type)
+
+    suspend fun getBlockedCountInRange(since: Long, until: Long): Int = dao.getBlockedCountInRange(since, until)
 }

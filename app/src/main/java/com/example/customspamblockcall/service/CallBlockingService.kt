@@ -18,10 +18,12 @@ class CallBlockingService : CallScreeningService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var repository: CallRepository
+    private lateinit var notificationHelper: NotificationHelper
 
     override fun onCreate() {
         super.onCreate()
         repository = CallRepository(applicationContext)
+        notificationHelper = NotificationHelper(applicationContext)
     }
 
     override fun onScreenCall(callDetails: Call.Details) {
@@ -36,6 +38,15 @@ class CallBlockingService : CallScreeningService() {
                     callType = "blocked",
                     blockReason = shouldBlock.second
                 )
+
+                // Send notification if enabled
+                val notifyEnabled = repository.settings.notificationsEnabled.first()
+                if (notifyEnabled) {
+                    notificationHelper.showBlockedCallNotification(
+                        phoneNumber = number,
+                        reason = shouldBlock.second ?: "blocked"
+                    )
+                }
 
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
