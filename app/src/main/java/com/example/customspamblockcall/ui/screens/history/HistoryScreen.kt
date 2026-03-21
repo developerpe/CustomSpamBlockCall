@@ -138,6 +138,7 @@ private fun CallLogCard(callLog: CallLogEntity) {
         "unregistered" -> "No registrado"
         "all_blocked" -> "Bloqueo total"
         "prefix_match" -> "Prefijo bloqueado"
+        "blocklist" -> "Lista negra"
         else -> null
     }
 

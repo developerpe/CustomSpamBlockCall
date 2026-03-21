@@ -81,6 +81,12 @@ class CallBlockingService : CallScreeningService() {
             }
         }
 
+        // Check specific blocked numbers list
+        val cleanNumber = number.replace(Regex("[^0-9+]"), "")
+        if (repository.isNumberInBlocklist(cleanNumber) || repository.isNumberInBlocklist(number)) {
+            return Pair(true, "blocklist")
+        }
+
         // Block all calls
         val blockAll = settings.blockAll.first()
         if (blockAll) {

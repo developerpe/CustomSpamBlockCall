@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.customspamblockcall.data.preferences.SettingsDataStore
+import com.example.customspamblockcall.ui.screens.blocklist.BlocklistScreen
 import com.example.customspamblockcall.ui.screens.dashboard.DashboardScreen
 import com.example.customspamblockcall.ui.screens.history.HistoryScreen
 import com.example.customspamblockcall.ui.screens.monitor.MonitorScreen
@@ -75,7 +76,7 @@ private fun MainNavigation() {
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
 
-    val showBottomBar = currentRoute != "privacy_policy"
+    val showBottomBar = currentRoute != "privacy_policy" && currentRoute != "blocklist"
 
     Scaffold(
         containerColor = DarkBackground,
@@ -129,7 +130,9 @@ private fun MainNavigation() {
             startDestination = Screen.Dashboard.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Screen.Dashboard.route) { DashboardScreen() }
+            composable(Screen.Dashboard.route) {
+                DashboardScreen(onNavigateToBlocklist = { navController.navigate("blocklist") })
+            }
             composable(Screen.Monitor.route) { MonitorScreen() }
             composable(Screen.Stats.route) { StatsScreen() }
             composable(Screen.History.route) { HistoryScreen() }
@@ -138,6 +141,7 @@ private fun MainNavigation() {
                     onNavigateToPrivacy = { navController.navigate("privacy_policy") }
                 )
             }
+            composable("blocklist") { BlocklistScreen() }
             composable("privacy_policy") {
                 PrivacyPolicyScreen(onBack = { navController.popBackStack() })
             }

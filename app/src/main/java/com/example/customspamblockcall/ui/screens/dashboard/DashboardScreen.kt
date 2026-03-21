@@ -11,7 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PhoneMissed
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
@@ -28,7 +30,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.customspamblockcall.ui.theme.*
 
 @Composable
-fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
+fun DashboardScreen(
+    onNavigateToBlocklist: () -> Unit = {},
+    viewModel: DashboardViewModel = viewModel()
+) {
     val blockUnregistered by viewModel.blockUnregistered.collectAsState()
     val blockAll by viewModel.blockAll.collectAsState()
     val blockByPrefix by viewModel.blockByPrefix.collectAsState()
@@ -117,6 +122,58 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
             isEnabled = blockByPrefix,
             onToggle = viewModel::toggleBlockByPrefix
         )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Blocklist card
+        Card(
+            onClick = onNavigateToBlocklist,
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(BlockedRed.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonOff,
+                        contentDescription = "Lista negra",
+                        tint = BlockedRed,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Lista negra",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Bloquear números o contactos específicos",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = TextDisabled
+                )
+            }
+        }
     }
 }
 

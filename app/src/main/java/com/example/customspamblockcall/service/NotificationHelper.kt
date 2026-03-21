@@ -40,6 +40,7 @@ class NotificationHelper(private val context: Context) {
             "unregistered" -> "Contacto no registrado"
             "all_blocked" -> "Bloqueo total activado"
             "prefix_match" -> "Prefijo bloqueado"
+            "blocklist" -> "Número en lista negra"
             else -> "Bloqueada"
         }
 
