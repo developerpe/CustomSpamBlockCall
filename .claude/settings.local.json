@@ -1,7 +1,18 @@
 {
   "permissions": {
     "allow": [
-      "Bash(./gradlew assembleDebug)"
+      "Bash(./gradlew assembleDebug)",
+      "Bash(./gradlew bundleRelease)",
+      "Bash(./gradlew clean:*)",
+      "Bash(python3 -c \"import cairosvg; print\\('cairosvg OK'\\)\")",
+      "Bash(brew list:*)",
+      "Bash(python3 -m pip install --quiet cairosvg)",
+      "Bash(brew --prefix)",
+      "Read(//Applications/Google Chrome.app/**)",
+      "Read(//Applications/**)",
+      "Bash('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless=new --disable-gpu --hide-scrollbars --window-size=512,512 --screenshot=__CMDSUB_OUTPUT__/icon_512.png --default-background-color=00000000 file://__CMDSUB_OUTPUT__/icon.html)",
+      "Bash('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless=new --disable-gpu --hide-scrollbars --window-size=1024,500 --screenshot=__CMDSUB_OUTPUT__/feature_graphic_1024x500.png file://__CMDSUB_OUTPUT__/feature_graphic.html)",
+      "Bash(sips -g pixelWidth -g pixelHeight icon_512.png feature_graphic_1024x500.png)"
     ]
   }
 }

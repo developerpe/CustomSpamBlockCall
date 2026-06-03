@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;background:#0F0F1E;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;}
+  .box{width:1024px;height:500px;overflow:hidden;position:relative;}
+</style>
+</head>
+<body>
+<div class="box">
+  <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+    <defs>
+      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#1A1033"/>
+        <stop offset="50%" stop-color="#0F0F1E"/>
+        <stop offset="100%" stop-color="#1A0D2E"/>
+      </linearGradient>
+      <linearGradient id="purple" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#8B7FFF"/>
+        <stop offset="100%" stop-color="#6C63FF"/>
+      </linearGradient>
+      <linearGradient id="shield" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#E8E6FF"/>
+      </linearGradient>
+      <linearGradient id="titleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#C9C4FF"/>
+      </linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="12" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Background -->
+    <rect width="1024" height="500" fill="url(#bg)"/>
+
+    <!-- Decorative orbs -->
+    <circle cx="900" cy="80" r="180" fill="#6C63FF" opacity="0.08"/>
+    <circle cx="80" cy="450" r="140" fill="#FF3B5C" opacity="0.06"/>
+    <circle cx="512" cy="250" r="300" fill="#6C63FF" opacity="0.04"/>
+
+    <!-- Grid of dots -->
+    <g opacity="0.15" fill="#6C63FF">
+      <circle cx="50" cy="50" r="2"/>
+      <circle cx="100" cy="50" r="2"/>
+      <circle cx="150" cy="50" r="2"/>
+      <circle cx="50" cy="100" r="2"/>
+      <circle cx="100" cy="100" r="2"/>
+      <circle cx="150" cy="100" r="2"/>
+    </g>
+
+    <!-- Shield icon on right -->
+    <g transform="translate(820,250)">
+      <circle cx="0" cy="0" r="160" fill="url(#purple)" opacity="0.12"/>
+      <circle cx="0" cy="0" r="130" fill="url(#purple)" opacity="0.2"/>
+      <circle cx="0" cy="0" r="105" fill="url(#purple)"/>
+      <path d="M 0,-78 L -58,-50 L -58,15 C -58,55 -35,95 0,108 C 35,95 58,55 58,15 L 58,-50 Z"
+            fill="url(#shield)" filter="url(#glow)"/>
+      <!-- Phone -->
+      <g transform="translate(0,-4) scale(0.7)">
+        <path d="M -28,-34 L -18,-34 C -14,-34 -11,-31 -10,-27 L -7,-15 C -6,-11 -7,-8 -10,-5 L -18,2 C -12,12 -2,22 8,28 L 15,20 C 18,17 21,16 25,17 L 37,20 C 41,21 44,24 44,28 L 44,38 C 44,43 40,47 35,47 C -1,47 -35,13 -35,-23 C -35,-28 -31,-34 -28,-34 Z"
+              fill="#6C63FF"/>
+      </g>
+      <!-- Red block -->
+      <circle cx="44" cy="-42" r="22" fill="#FF3B5C"/>
+      <rect x="29" y="-45" width="30" height="7" rx="3.5" fill="#FFFFFF" transform="rotate(-45 44 -42)"/>
+    </g>
+
+    <!-- Title -->
+    <text x="70" y="180" font-family="-apple-system,Helvetica Neue,Arial,sans-serif"
+          font-size="72" font-weight="800" fill="url(#titleGrad)">
+      BloqueaLlamadas
+    </text>
+
+    <!-- Subtitle -->
+    <text x="72" y="230" font-family="-apple-system,Helvetica Neue,Arial,sans-serif"
+          font-size="38" font-weight="600" fill="#FF3B5C" letter-spacing="2">
+      ANTI SPAM
+    </text>
+
+    <!-- Tagline -->
+    <text x="70" y="290" font-family="-apple-system,Helvetica Neue,Arial,sans-serif"
+          font-size="24" font-weight="500" fill="#C9C4FF">
+      Adiós a las llamadas no deseadas
+    </text>
+
+    <!-- Features -->
+    <g font-family="-apple-system,Helvetica Neue,Arial,sans-serif"
+       font-size="18" font-weight="500" fill="#E8E6FF">
+      <g transform="translate(70,340)">
+        <circle cx="10" cy="-5" r="4" fill="#6C63FF"/>
+        <text x="28" y="0">Bloquea desconocidos, prefijos y contactos</text>
+      </g>
+      <g transform="translate(70,375)">
+        <circle cx="10" cy="-5" r="4" fill="#6C63FF"/>
+        <text x="28" y="0">Lista negra personal y regla inteligente</text>
+      </g>
+      <g transform="translate(70,410)">
+        <circle cx="10" cy="-5" r="4" fill="#6C63FF"/>
+        <text x="28" y="0">Sin anuncios · Sin rastreo · 100% privado</text>
+      </g>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

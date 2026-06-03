@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.customspamblockcall"
+    namespace = "pe.bloqueallamadas.antispam"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -33,11 +33,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.developer.com.pe.app"
+        applicationId = "pe.bloqueallamadas.antispam"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
