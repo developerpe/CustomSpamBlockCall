@@ -1,13 +1,9 @@
 package pe.bloqueallamadas.antispam.data.repository
 
 import android.content.Context
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.PagingData
 import pe.bloqueallamadas.antispam.data.db.AppDatabase
 import pe.bloqueallamadas.antispam.data.db.entity.BlockedNumberEntity
 import pe.bloqueallamadas.antispam.data.db.entity.BlockedNumberStats
-import pe.bloqueallamadas.antispam.data.db.entity.BlockReasonCount
 import pe.bloqueallamadas.antispam.data.db.entity.CallLogEntity
 import pe.bloqueallamadas.antispam.data.preferences.SettingsDataStore
 import kotlinx.coroutines.flow.Flow
@@ -34,18 +30,26 @@ class CallRepository(context: Context) {
         )
     }
 
-    fun getCallsByType(type: String): Flow<PagingData<CallLogEntity>> {
-        return Pager(
-            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
-            pagingSourceFactory = { dao.getCallsByType(type) }
-        ).flow
+    suspend fun getCallsPage(
+        filter: String,
+        query: String,
+        page: Int,
+        pageSize: Int = HISTORY_PAGE_SIZE
+    ): List<CallLogEntity> {
+        val offset = page * pageSize
+        return when {
+            filter == "all" && query.isBlank() -> dao.getAllCallsPage(pageSize, offset)
+            filter == "all"                    -> dao.searchAllCallsPage(query, pageSize, offset)
+            query.isBlank()                    -> dao.getCallsByTypePage(filter, pageSize, offset)
+            else                               -> dao.searchCallsByTypePage(filter, query, pageSize, offset)
+        }
     }
 
-    fun getAllCalls(): Flow<PagingData<CallLogEntity>> {
-        return Pager(
-            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
-            pagingSourceFactory = { dao.getAllCalls() }
-        ).flow
+    fun observeCallsCount(filter: String, query: String): Flow<Int> = when {
+        filter == "all" && query.isBlank() -> dao.getAllCallsCount()
+        filter == "all"                    -> dao.searchAllCallsCount(query)
+        query.isBlank()                    -> dao.getTotalCountByType(filter)
+        else                               -> dao.searchCallsByTypeCount(filter, query)
     }
 
     fun getBlockedNumberStats(): Flow<List<BlockedNumberStats>> = dao.getBlockedNumberStats()
@@ -82,8 +86,6 @@ class CallRepository(context: Context) {
 
     suspend fun getCallsByTypeList(type: String): List<CallLogEntity> = dao.getCallsByTypeList(type)
 
-    fun getBlockReasonCounts() = dao.getBlockReasonCounts()
-
     fun getTotalCountByType(type: String) = dao.getTotalCountByType(type)
 
     suspend fun getBlockedCountInRange(since: Long, until: Long): Int = dao.getBlockedCountInRange(since, until)
@@ -96,4 +98,8 @@ class CallRepository(context: Context) {
     }
     suspend fun removeBlockedNumber(id: Long) = blockedNumberDao.deleteById(id)
     suspend fun isNumberInBlocklist(number: String): Boolean = blockedNumberDao.isNumberBlocked(number) > 0
+
+    companion object {
+        const val HISTORY_PAGE_SIZE = 20
+    }
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,12 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +32,6 @@ fun StatsScreen(viewModel: StatsViewModel = viewModel()) {
     val totalBlocked by viewModel.totalBlocked.collectAsState()
     val totalMissed by viewModel.totalMissed.collectAsState()
     val totalReceived by viewModel.totalReceived.collectAsState()
-    val blockReasons by viewModel.blockReasons.collectAsState()
     val weeklyData by viewModel.weeklyData.collectAsState()
 
     Column(
@@ -108,66 +104,6 @@ fun StatsScreen(viewModel: StatsViewModel = viewModel()) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text("Sin datos", color = TextDisabled)
-                }
-            }
-        }
-
-        // Block reasons breakdown
-        Text(
-            text = "Motivos de bloqueo",
-            style = MaterialTheme.typography.titleMedium,
-            color = TextSecondary
-        )
-
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = DarkSurface)
-        ) {
-            if (blockReasons.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Sin datos de bloqueo", color = TextDisabled)
-                }
-            } else {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val total = blockReasons.sumOf { it.count }.coerceAtLeast(1)
-
-                    // Donut chart
-                    DonutChart(
-                        data = blockReasons.map { it.count.toFloat() },
-                        colors = blockReasons.map { reasonColor(it.blockReason) },
-                        modifier = Modifier
-                            .size(160.dp)
-                            .align(Alignment.CenterHorizontally)
-                            .padding(8.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    blockReasons.forEach { reason ->
-                        val percentage = (reason.count * 100) / total
-                        val label = when (reason.blockReason) {
-                            "unregistered" -> "No registrado"
-                            "all_blocked" -> "Bloqueo total"
-                            "prefix_match" -> "Prefijo bloqueado"
-                            else -> reason.blockReason
-                        }
-                        val color = reasonColor(reason.blockReason)
-
-                        ReasonRow(
-                            label = label,
-                            count = reason.count,
-                            percentage = percentage,
-                            color = color
-                        )
-                        if (reason != blockReasons.last()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                    }
                 }
             }
         }
@@ -269,74 +205,3 @@ private fun WeeklyBarChart(data: List<WeeklyData>, modifier: Modifier = Modifier
     }
 }
 
-@Composable
-private fun DonutChart(
-    data: List<Float>,
-    colors: List<Color>,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val total = data.sum().coerceAtLeast(1f)
-        var startAngle = -90f
-        val strokeWidth = 32f
-        val radius = (minOf(size.width, size.height) - strokeWidth) / 2
-        val center = Offset(size.width / 2, size.height / 2)
-
-        data.forEachIndexed { index, value ->
-            val sweep = (value / total) * 360f
-            drawArc(
-                color = colors.getOrElse(index) { Primary },
-                startAngle = startAngle,
-                sweepAngle = sweep,
-                useCenter = false,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = Size(radius * 2, radius * 2),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth)
-            )
-            startAngle += sweep
-        }
-    }
-}
-
-@Composable
-private fun ReasonRow(label: String, count: Int, percentage: Int, color: Color) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = "$count",
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "$percentage%",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
-        )
-    }
-}
-
-private fun reasonColor(reason: String): Color {
-    return when (reason) {
-        "unregistered" -> BlockedRed
-        "all_blocked" -> MissedOrange
-        "prefix_match" -> WarningYellow
-        else -> Primary
-    }
-}

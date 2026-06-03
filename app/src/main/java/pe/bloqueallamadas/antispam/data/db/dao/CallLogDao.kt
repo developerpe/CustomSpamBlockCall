@@ -1,10 +1,8 @@
 package pe.bloqueallamadas.antispam.data.db.dao
 
-import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import pe.bloqueallamadas.antispam.data.db.entity.BlockReasonCount
 import pe.bloqueallamadas.antispam.data.db.entity.BlockedNumberStats
 import pe.bloqueallamadas.antispam.data.db.entity.CallLogEntity
 import kotlinx.coroutines.flow.Flow
@@ -14,11 +12,46 @@ interface CallLogDao {
     @Insert
     suspend fun insert(callLog: CallLogEntity)
 
-    @Query("SELECT * FROM call_logs WHERE callType = :type ORDER BY timestamp DESC")
-    fun getCallsByType(type: String): PagingSource<Int, CallLogEntity>
+    @Query("SELECT * FROM call_logs ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    suspend fun getAllCallsPage(limit: Int, offset: Int): List<CallLogEntity>
 
-    @Query("SELECT * FROM call_logs ORDER BY timestamp DESC")
-    fun getAllCalls(): PagingSource<Int, CallLogEntity>
+    @Query("SELECT * FROM call_logs WHERE callType = :type ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    suspend fun getCallsByTypePage(type: String, limit: Int, offset: Int): List<CallLogEntity>
+
+    @Query("""
+        SELECT * FROM call_logs
+        WHERE phoneNumber LIKE '%' || :query || '%'
+           OR contactName LIKE '%' || :query || '%'
+        ORDER BY timestamp DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun searchAllCallsPage(query: String, limit: Int, offset: Int): List<CallLogEntity>
+
+    @Query("""
+        SELECT * FROM call_logs
+        WHERE callType = :type
+          AND (phoneNumber LIKE '%' || :query || '%' OR contactName LIKE '%' || :query || '%')
+        ORDER BY timestamp DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun searchCallsByTypePage(type: String, query: String, limit: Int, offset: Int): List<CallLogEntity>
+
+    @Query("SELECT COUNT(*) FROM call_logs")
+    fun getAllCallsCount(): Flow<Int>
+
+    @Query("""
+        SELECT COUNT(*) FROM call_logs
+        WHERE phoneNumber LIKE '%' || :query || '%'
+           OR contactName LIKE '%' || :query || '%'
+    """)
+    fun searchAllCallsCount(query: String): Flow<Int>
+
+    @Query("""
+        SELECT COUNT(*) FROM call_logs
+        WHERE callType = :type
+          AND (phoneNumber LIKE '%' || :query || '%' OR contactName LIKE '%' || :query || '%')
+    """)
+    fun searchCallsByTypeCount(type: String, query: String): Flow<Int>
 
     @Query("""
         SELECT phoneNumber,
@@ -57,12 +90,4 @@ interface CallLogDao {
 
     @Query("SELECT COUNT(*) FROM call_logs WHERE callType = :type")
     fun getTotalCountByType(type: String): Flow<Int>
-
-    @Query("""
-        SELECT blockReason, COUNT(*) as count
-        FROM call_logs
-        WHERE callType = 'blocked' AND blockReason IS NOT NULL
-        GROUP BY blockReason
-    """)
-    fun getBlockReasonCounts(): Flow<List<BlockReasonCount>>
 }

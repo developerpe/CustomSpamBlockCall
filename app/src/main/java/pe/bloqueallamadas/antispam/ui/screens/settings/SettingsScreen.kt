@@ -9,9 +9,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -22,8 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pe.bloqueallamadas.antispam.ui.theme.*
 import pe.bloqueallamadas.antispam.util.CsvExporter
@@ -34,13 +40,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val blockedPrefixes by viewModel.blockedPrefixes.collectAsState()
-    val persistenceEnabled by viewModel.persistenceEnabled.collectAsState()
-    val persistenceCallCount by viewModel.persistenceCallCount.collectAsState()
-    val persistenceTimeWindow by viewModel.persistenceTimeWindow.collectAsState()
-    val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
-
-    var prefixInput by remember(blockedPrefixes) { mutableStateOf(blockedPrefixes) }
+    val blockedPrefixesList by viewModel.blockedPrefixesList.collectAsStateWithLifecycle()
+    val persistenceEnabled by viewModel.persistenceEnabled.collectAsStateWithLifecycle()
+    val persistenceCallCount by viewModel.persistenceCallCount.collectAsStateWithLifecycle()
+    val persistenceTimeWindow by viewModel.persistenceTimeWindow.collectAsStateWithLifecycle()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
 
     // File picker for restore
     val restoreLauncher = rememberLauncherForActivityResult(
@@ -103,46 +107,11 @@ fun SettingsScreen(
             color = TextSecondary
         )
 
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = DarkSurface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Ingresa los prefijos separados por comas",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = prefixInput,
-                    onValueChange = { prefixInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text("Ej: +34, 900, 800", color = TextDisabled)
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Primary,
-                        unfocusedBorderColor = DarkSurfaceElevated,
-                        cursorColor = Primary,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { viewModel.setBlockedPrefixes(prefixInput) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary)
-                ) {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Guardar prefijos")
-                }
-            }
-        }
+        PrefixesSection(
+            prefixes = blockedPrefixesList,
+            onAdd = viewModel::addPrefix,
+            onRemove = viewModel::removePrefix
+        )
 
         // Persistence section
         Text(
@@ -549,6 +518,99 @@ private fun DonationOptionWithCopy(
                 Text(text = number, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
             }
             Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = TextDisabled, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun PrefixesSection(
+    prefixes: List<String>,
+    onAdd: (String) -> AddPrefixResult,
+    onRemove: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var draft by remember { mutableStateOf("") }
+
+    fun tryAdd() {
+        if (draft.isBlank()) return
+        when (onAdd(draft)) {
+            AddPrefixResult.Success -> draft = ""
+            AddPrefixResult.Invalid ->
+                Toast.makeText(context, "Prefijo inválido (solo dígitos, opcional +)", Toast.LENGTH_SHORT).show()
+            AddPrefixResult.Duplicate ->
+                Toast.makeText(context, "Ese prefijo ya existe", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkSurface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Añade prefijos a bloquear. Cualquier llamada cuyo número comience con uno de ellos será rechazada.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Ej: +51, 0800, 900", color = TextDisabled) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { tryAdd() }),
+                trailingIcon = {
+                    IconButton(onClick = { tryAdd() }) {
+                        Icon(Icons.Default.Add, contentDescription = "Añadir prefijo", tint = Primary)
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Primary,
+                    unfocusedBorderColor = DarkSurfaceElevated,
+                    cursorColor = Primary,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary
+                ),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (prefixes.isEmpty()) {
+                Text(
+                    text = "Aún no hay prefijos bloqueados",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextDisabled
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    prefixes.forEach { prefix ->
+                        InputChip(
+                            selected = false,
+                            onClick = { onRemove(prefix) },
+                            label = { Text(prefix) },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Eliminar $prefix",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
 }

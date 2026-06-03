@@ -3,7 +3,6 @@ package pe.bloqueallamadas.antispam.ui.screens.stats
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import pe.bloqueallamadas.antispam.data.db.entity.BlockReasonCount
 import pe.bloqueallamadas.antispam.data.repository.CallRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -25,9 +24,6 @@ class StatsViewModel(application: Application) : AndroidViewModel(application) {
 
     val totalReceived: StateFlow<Int> = repository.getTotalCountByType("received")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val blockReasons: StateFlow<List<BlockReasonCount>> = repository.getBlockReasonCounts()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _weeklyData = MutableStateFlow<List<WeeklyData>>(emptyList())
     val weeklyData: StateFlow<List<WeeklyData>> = _weeklyData

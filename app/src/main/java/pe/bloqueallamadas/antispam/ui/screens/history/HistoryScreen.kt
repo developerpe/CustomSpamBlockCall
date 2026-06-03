@@ -2,15 +2,18 @@ package pe.bloqueallamadas.antispam.ui.screens.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,10 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
-import androidx.compose.foundation.lazy.LazyColumn
 import pe.bloqueallamadas.antispam.data.db.entity.CallLogEntity
 import pe.bloqueallamadas.antispam.ui.theme.*
 import java.text.SimpleDateFormat
@@ -29,8 +30,8 @@ import java.util.*
 
 @Composable
 fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
-    val selectedFilter by viewModel.selectedFilter.collectAsState()
-    val callLogs = viewModel.callLogs.collectAsLazyPagingItems()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
 
     val filters = listOf(
         "all" to "Todas",
@@ -44,9 +45,26 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Filter tabs
+        OutlinedTextField(
+            value = query,
+            onValueChange = viewModel::setQuery,
+            placeholder = { Text("Buscar número o contacto") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.setQuery("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+
         ScrollableTabRow(
-            selectedTabIndex = filters.indexOfFirst { it.first == selectedFilter }.coerceAtLeast(0),
+            selectedTabIndex = filters.indexOfFirst { it.first == uiState.filter }.coerceAtLeast(0),
             containerColor = Color.Transparent,
             contentColor = Primary,
             edgePadding = 20.dp,
@@ -54,7 +72,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             indicator = {}
         ) {
             filters.forEach { (key, label) ->
-                val isSelected = selectedFilter == key
+                val isSelected = uiState.filter == key
                 Tab(
                     selected = isSelected,
                     onClick = { viewModel.setFilter(key) },
@@ -76,48 +94,109 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             }
         }
 
-        if (callLogs.itemCount == 0) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                        tint = TextDisabled
+        Box(modifier = Modifier.weight(1f)) {
+            when {
+                uiState.totalResults == 0 && query.isNotBlank() ->
+                    EmptyState(
+                        icon = Icons.Default.SearchOff,
+                        title = "Sin resultados",
+                        subtitle = "No hay coincidencias para \"$query\""
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No hay registros",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = TextDisabled
+
+                uiState.totalResults == 0 ->
+                    EmptyState(
+                        icon = Icons.Default.History,
+                        title = "No hay registros",
+                        subtitle = "Las llamadas aparecerán aquí"
                     )
-                    Text(
-                        text = "Las llamadas aparecerán aquí",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextDisabled
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(
-                    count = callLogs.itemCount,
-                    key = callLogs.itemKey { it.id }
-                ) { index ->
-                    val item = callLogs[index]
-                    if (item != null) {
+
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(uiState.items, key = { it.id }) { item ->
                         CallLogCard(callLog = item)
                     }
                 }
+            }
+        }
+
+        if (uiState.totalResults > 0) {
+            PagerControls(
+                page = uiState.currentPage,
+                totalPages = uiState.totalPages,
+                totalResults = uiState.totalResults,
+                onPrev = viewModel::prevPage,
+                onNext = viewModel::nextPage
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = TextDisabled
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextDisabled
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextDisabled
+            )
+        }
+    }
+}
+
+@Composable
+private fun PagerControls(
+    page: Int,
+    totalPages: Int,
+    totalResults: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit
+) {
+    Surface(
+        color = DarkSurface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onPrev, enabled = page > 0) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Anterior")
+            }
+            Text(
+                text = "Página ${page + 1} de $totalPages · $totalResults resultados",
+                style = MaterialTheme.typography.labelLarge,
+                color = TextSecondary
+            )
+            IconButton(onClick = onNext, enabled = page < totalPages - 1) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Siguiente")
             }
         }
     }
